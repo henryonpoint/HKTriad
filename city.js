@@ -1,8 +1,8 @@
 import * as T from './three.js'
 import {Reflector} from './Reflector.js'
 export const scene=new T.Scene(), walls=[], lamps=[], people=[], cars=[]
-scene.background=new T.Color(0x6283a4)
-scene.fog=new T.FogExp2(0x395474,.021)
+scene.background=new T.Color(0x86aacc)
+scene.fog=new T.FogExp2(0x304965,.019)
 scene.add(new T.HemisphereLight(0xd1e6ff,0x705865,1.05))
 const moon=new T.DirectionalLight(0xadcfff,1.15)
 moon.position.set(-6,14,5);scene.add(moon)
@@ -13,7 +13,7 @@ export function paint(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
  let m=new T.CanvasTexture(c);m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;return m
 }
-const cube=new T.BoxGeometry(), plane=new T.PlaneGeometry(), ball=new T.SphereGeometry(1,12,8), materials=new Map(), batches=new Map()
+const cube=new T.BoxGeometry(), plane=new T.PlaneGeometry(), ball=new T.SphereGeometry(1,8,5), materials=new Map(), batches=new Map()
 export function mat(c){
  if(c.isMaterial)return c
  if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.65}))
@@ -42,6 +42,11 @@ function grit(c,w,h,n){
  c.fillStyle=rand()<.55?'#050c1160':'#ffeccb24';c.fillRect(rand()*w,rand()*h,1+rand()*2,1+rand()*3)
  }
 }
+const shutters=new T.MeshStandardMaterial({map:paint(256,256,c=>{
+ c.fillStyle='#5d625f';c.fillRect(0,0,256,256)
+ for(let y=0;y<256;y+=7){c.fillStyle='#232733';c.fillRect(0,y,256,2);c.fillStyle='#989587';c.fillRect(0,y+2,256,1)}
+ grit(c,256,256,3000)
+})})
 const floors=Array.from({length:7},(_,k)=>new T.MeshBasicMaterial({map:paint(512,1536,(c,w,h)=>{
  const rect=(x,y,a,b,t)=>{c.fillStyle=t;c.fillRect(x,y,a,b)}
  rect(0,0,w,h,['#545057','#4c565c','#645555','#645745','#43545a','#43414a','#74655e'][k])
@@ -87,14 +92,28 @@ function building(s,i){
  wall(x,z,8,7.96,h,0x373636,4)
  for(let d of [-1,1])shape(plane,pick(floors),x,4+h/2,z+d*4,8,h,1,d===1?0:Math.PI)
  shape(plane,pick(floors),7.47*s,4+h/2,z,8,h,1,a)
- for(let r=0;r<3;r++)box(0x373338,s*7.38,4+h/2,z-3.8+r*.12,.11,h,.09)
+ for(let r=0;r<3;r++)box(0x373338,s*7.46,4+h/2,z-3.8+r*.12,.11,h,.09)
  for(let j=0;j<7;j++){
- let u=z+pick([-2.9,1.2,2.6]),v=5+j*3
+ if(s>0&&Math.abs(i)<=1&&j<3)continue;let u=z+pick([-2.9,1.2,2.6]),v=5+j*3
  box(0x8b8b80,s*7.35,v,u,.53,.51,.83)
  for(let l=0;l<5;l++)box(0x313740,s*7.07,v-.17+l*.08,u,.04,.04,.72)
  box(0x373030,s*7.35,v-.32,u,.68,.07,.96)
  }
- wall(s*15.3,z,.35,8,4)
+ if(i%3===0&&i!==-4){
+ wall(s*7.63,z+2,.21,3.6,2.78,shutters)
+}
+for(let k of [-1,1]){
+ let u=z+3.56*k
+ box(0x7f7663,s*7.33,1.35,u,.31,2.7,.23)
+ box(0xfeecb8,s*7.14,1.58,u,.04,1.08,.22)
+ if(i%2===0){
+ shape(ball,red,s*6.43,2.29,u,.215,.326,.215)
+ box(0x32241b,s*6.43,2.61,u,.16,.11,.16)
+ box(bulb,s*6.43,1.972,u,.18,.06,.18)
+ glow(s*6.35,2.29,u,0xff350d,2,.55)
+ }
+}
+wall(s*15.3,z,.35,8,4)
  for(let k of [-1,1])wall(x,z+3.88*k,8,.23,4,0x615449)
  box(0x573028,x,3.75,z,8,.5,7.9)
  box(0x70483a,x,.02,z,8,.04,7.9)
@@ -137,7 +156,12 @@ function stall(s,z){
  let col=mat([0xff8f11,0x789344,0xbd2c14][k])
  for(let j=0;j<45;j++)shape(ball,col,x+rand()*1.1-.55,1.1+rand()*.12,z-1.38+k+rand()*.77,.105,.11,.1)
  }
- glow(x,2,z,0xff9d52,3);light(x-s,1.94,z,0xffa042,14)
+ for(let k of [-1,1]){
+ board(k>0?'新鮮水果':'時令生果','FRUIT MARKET','#812226','#ffeeac',x,.635,z+k*1.512,1.33,.5,k>0?0:Math.PI)
+ box(0x473523,x+s*.7,.22,z+k,.12,.46,.72)
+}
+for(let j=0;j<6;j++)box(0x9a623b,x,.15+j*.125,z,1.425,.073,3.02)
+glow(x,2,z,0xff9d52,3);light(x-s,1.94,z,0xffa042,14)
 }
 export function build(){
  for(let s of [-1,1]){
@@ -180,7 +204,20 @@ export function build(){
  for(let i=0;i<6;i++)box(0x252d34,4.41,6.53,3-4.5+i*1.8,.06,.97,.06)
  box(0x343c42,4.41,6.96,3,.06,.07,9.1)
  }
- for(let {g,m,ms} of batches.values()){
+ for(let z of [-35,-23,23,35]){
+ for(let i=-16;i<=16;i++){
+ let x=i*.45,y=5.62+x*x*.041
+ box(0x1b2126,x,y,z,.49,.037,.037)
+ if(i%3===0){
+ box(0x171a18,x,y-.115,z,.047,.24,.047)
+ shape(ball,bulb,x,y-.26,z,.065,.086,.065);glow(x,y-.27,z,0xffc267,1.24,.83)
+ }
+ }
+}
+for(let s of [-1,1]){
+ for(let i=-2;i<=2;i++)shape(plane,pick(floors),i*9,28+(i%2)*5,s*74,9,54,1,s>0?Math.PI:0)
+}
+for(let {g,m,ms} of batches.values()){
  let b=new T.InstancedMesh(g,m,ms.length);ms.forEach((a,i)=>b.setMatrixAt(i,a));scene.add(b)
  }
  const asphalt=paint(512,512,(c,w,h)=>{
@@ -199,7 +236,7 @@ export function build(){
  vec2 tile=fract(street*vec2(1.4,2.8));
  float seam=side*step(min(tile.x,tile.y),.034);
  gl_FragColor=vec4((vec3(.017,.023,.033)+n*.12+r*(.48-side*.24))*(1.-seam*.65),1.);`)
- road.rotation.x=-Math.PI/2;scene.add(road)
+ road.rotation.x=-Math.PI/2;scene.add(road);scene.userData.reflection=road
  const pool=Array.from({length:6},()=>new T.PointLight())
  scene.add(...pool)
  return pos=>{lamps.sort((a,b)=>a.position.distanceToSquared(pos)-b.position.distanceToSquared(pos));pool.forEach((l,i)=>l.copy(lamps[i]))}

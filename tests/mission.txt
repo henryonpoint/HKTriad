@@ -1,0 +1,22 @@
+// Run only from the headless test harness, in module scope.
+function check(label,pass){if(!pass)throw new Error(label+' at '+stage+' '+p.toArray());console.log(label,'OK')}
+function tick(n){for(let j=0;j<n;j++)update(.05)}
+function walk(ticks){key.KeyW=true;tick(ticks);key.KeyW=false;velocity.setScalar(0)}
+play(0);walk(22);interact();check('talk',stage===1)
+walk(56);check('ambush',stage===2)
+for(let i=0;i<9&&stage===2;i++){attack(true);tick(10)}
+check('melee',stage===3)
+play(saved());check('checkpoint',stage===3)
+walk(15);interact();check('pickup',stage===4)
+aim=true
+for(let i=0;i<10&&stage===4;i++){
+ const a=goal();yaw=Math.atan2(p.x-a.x+.4,p.z-a.z);pitch=.07-Math.atan2(.7,p.distanceTo(a.p||a)+1.4)
+ tick(6);attack();tick(1)
+}
+check('shootout',stage===5)
+p.set(5.88,0,16);yaw=0;aim=false;pitch=0;walk(75);check('roof ascent',p.y>5.8)
+walk(95);check('roof exit',p.y<.2&&p.z<-10)
+p.set(8.6,0,-32);tick(1);interact();check('reward',stage===7&&saved()===7)
+p.copy(friend.p);interact();p.copy(parked.position);interact();walk(130);check('taxi',stage===9)
+play(0);walk(22);interact();walk(56);tick(350);check('death',dead);play(saved());check('retry',health===100&&stage===1)
+console.log('TESTS COMPLETE')

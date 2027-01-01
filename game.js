@@ -16,12 +16,28 @@ const hero=actor(-2.85,32),p=hero.p,friend=actor(-3,28,0xbb6737),boss=actor(10,-
 boss.root.rotation.y=Math.PI/2;friend.root.rotation.y=Math.PI
 const packageBox=box(new T.MeshBasicMaterial({color:0xff2112}),-2,.65,13,.38,.23,.035,0,0,scene)
 glow(0,0,0,0xff3811,2,.8,packageBox)
+const mist=new T.BufferGeometry(),drops=new Float32Array(1500)
+for(let i=0;i<drops.length;i+=3){drops[i]=rand()*18-9;drops[i+1]=rand()*13;drops[i+2]=rand()*100-50}
+mist.setAttribute('position',new T.BufferAttribute(drops,3))
+const rain=new T.Points(mist,new T.PointsMaterial({size:.025,color:0xbce3ff,transparent:true,opacity:.47,depthWrite:false}))
+scene.add(rain)
 const cabs=[taxi(-1.68,-4,0),taxi(1.68,-35,Math.PI)]
 const crowd=Array.from({length:21},(_,i)=>{
  let s=i%2?1:-1
- let a=actor(s*(i%3?3.85:2.85),46-rand()*90,[0x853a36,0x576460,0x39445a,0x9b846a,0x463140,0xcebc96,0x13555a][i%7])
- a.root.scale.setScalar(.91+rand()*.14);a.speed=(rand()+.48)*(rand()<.5?-1:1);return a
+ let a=actor(s*(i%3?3.85:2.85),((i*23)%91)-46,[0x853a36,0x576460,0x39445a,0x9b846a,0x463140,0xcebc96,0x13555a][i%7])
+ if(a.p.z>26&&a.p.z<37)a.p.z-=12;a.root.scale.setScalar(.91+rand()*.14);a.body.scale.x=.86+rand()*.29
+ if(i%4===1){
+ const cap=new T.Mesh(new T.SphereGeometry(.112,12,8),new T.MeshStandardMaterial({color:0x211923}))
+ cap.position.set(0,.09,.078);cap.scale.y=1.54;a.head.add(cap)
+ }
+ if(i%5===2){
+ let umbrella=new T.Mesh(new T.ConeGeometry(.65,.23,12),new T.MeshStandardMaterial({color:i%2?0xb43022:0x20555b,side:T.DoubleSide}));umbrella.position.set(.035,2.08,0);a.root.add(umbrella)
+ box(0x505050,.22,1.52,0,.017,1,.017,0,0,a.root)
+ }
+ a.speed=(rand()+.48)*(rand()<.5?-1:1);return a
 })
+const patrol=actor(2,-48,0x123867);patrol.root.visible=false
+let warning=0
 const enemies=[],key={},saveKey='hk-triad.1'
 let paused=true,started=false,dead=false,stage=0,health=100,rounds=12,reserve=48,action=0,punch=0,flash=0,loading=0,panic=0,damage=0,heat=0,jump=0,ground=true,step=0,shoulder=1,zoom=0,yaw=0,pitch=.045,aim=false,subTime=0,time=0,elapsed=0,stats=false,fps=0,frame=0,ride=null
 let velocity=V(),carSpeed=0,gunLight=new T.PointLight(0xffad49,0,5)
@@ -59,7 +75,7 @@ function showMenu(){
 function play(checkpoint){
  if(checkpoint!==undefined){
  enemies.splice(0).forEach(a=>scene.remove(a.root))
- p.set(-2.85,0,checkpoint===3?16:checkpoint===5?0:checkpoint===7?26:checkpoint>=8?35:32)
+ patrol.root.visible=false;p.set(-2.85,0,checkpoint===3?16:checkpoint===5?0:checkpoint===7?26:checkpoint>=8?35:32)
  parked.position.set(-1.8,0,39);parked.rotation.y=0;ride=null;hero.root.visible=true
  yaw=0;pitch=.045;velocity.setScalar(0);jump=heat=action=loading=damage=panic=carSpeed=0;health=100;rounds=12;reserve=48;dead=false
  setStage(checkpoint);say(checkpoint?'Checkpoint restored':'KIT    “Yan! Over here. I found a way to cover the rent.”')
@@ -98,7 +114,7 @@ function attack(melee=false){
  return
  }
  if(!rounds)return reload()
- rounds--;flash=.12;action=.23;panic=5;heat=Math.min(20,heat+2)
+ rounds--;flash=.12;action=.23;panic=5;heat=Math.min(20,heat+1.25)
  fx(1300,.45,1);fx(110,.45,.8,0,false)
  const dir=camera.getWorldDirection(V()),origin=camera.position
  let dist=clearance(origin,dir,58),victim
@@ -132,7 +148,7 @@ onmousemove=e=>{if(!paused&&(document.pointerLockElement||e.buttons)){
 oncontextmenu=e=>e.preventDefault()
 $('world').onmousedown=e=>{if(!paused){if(!document.pointerLockElement)lock();if(e.button===2)aim=true;if(e.button===0)attack()}}
 onmouseup=e=>{if(e.button===2)aim=false}
-onblur=()=>{if(!paused)showMenu()}
+document.addEventListener("pointerlockchange",()=>{if(!document.pointerLockElement&&!paused)showMenu()});onblur=()=>{if(!paused)showMenu()}
 function drive(dt,w,d){
  carSpeed=T.MathUtils.clamp(carSpeed+w*dt*10,-5,13)*Math.exp(-(w?.3:1.9)*dt)
  yaw-=d*dt*carSpeed*.21
@@ -144,7 +160,20 @@ function drive(dt,w,d){
 function update(dt){
  subTime-=dt;if(subTime<=0)say('',0)
  action-=dt;flash-=dt;punch-=dt;panic-=dt;damage-=dt;heat=Math.max(0,heat-dt)
- if(loading>0&&(loading-=dt)<=0){let k=Math.min(12-rounds,reserve);rounds+=k;reserve-=k;loading=0;fx(1600,.13)}
+ if(heat>5&&!patrol.root.visible){
+ patrol.p.set(1.2,0,p.z>0?p.z-15:p.z+15);patrol.root.visible=true
+ say('POLICE    “Put it down!”   Break line of sight.',3)
+}
+if(patrol.root.visible){
+ let d=p.clone().sub(patrol.p);warning-=dt
+ if(heat<=0){patrol.root.visible=false}
+ else if(visible(patrol.p,p)&&d.length()<24){
+ patrol.root.rotation.y=Math.atan2(-d.x,-d.z)
+ if(d.length()<2&&warning<0){warning=1.4;health-=14;damage=.4;fx(680,.35);if(health<=0){dead=true;showMenu();return}}
+ d.y=0;d.normalize().multiplyScalar(dt*3.2);patrol.p.y=move(patrol.p,d.x,d.z);patrol.pose(dt,3.2)
+ }else heat=Math.max(0,heat-dt*2)
+}
+if(loading>0&&(loading-=dt)<=0){let k=Math.min(12-rounds,reserve);rounds+=k;reserve-=k;loading=0;fx(1600,.13)}
  const axis=(a,b)=>Number(!!key[a])-Number(!!key[b])
  let w=axis('KeyW','KeyS'),d=axis('KeyD','KeyA'),duck=key.KeyC?1:0
  yaw+=axis('ArrowLeft','ArrowRight')*dt*1.8;pitch=T.MathUtils.clamp(pitch+axis('ArrowUp','ArrowDown')*dt,-1,.86)
@@ -183,7 +212,7 @@ function update(dt){
  for(let a of crowd){
  const panicRun=panic>0&&near(a.p,15)
  const speed=panicRun?Math.sign(a.p.z-p.z||1)*4.9:a.speed
- a.root.rotation.y=speed>0?Math.PI:0;a.p.z+=speed*dt
+ a.root.visible=Math.abs(a.p.z-p.z)<32;a.root.rotation.y=speed>0?Math.PI:0;a.p.z+=speed*dt
  if(Math.abs(a.p.z)>51)a.p.z=-Math.sign(a.p.z)*50.8
  a.pose(dt,Math.abs(speed))
  }
@@ -197,7 +226,7 @@ function update(dt){
  let offset=dir.clone().multiplyScalar(ride?-6:-2.95+zoom*1.6).addScaledVector(right,ride?0:shoulder*(.57-.19*zoom))
  offset.y+=ride?1.12:.18
  let len=offset.length();offset.normalize()
- camera.position.copy(pivot).addScaledVector(offset,Math.max(.12,clearance(pivot,offset,len,.14)-.05))
+ camera.position.copy(pivot).addScaledVector(offset,Math.max(.12,clearance(pivot,offset,len,.29)-.09))
  camera.position.y=Math.max(camera.position.y,.25)
  camera.rotation.set(pitch-(ride?.19:.07),yaw,0,'YXZ')
  camera.fov=60-zoom*17;camera.updateProjectionMatrix();camera.updateMatrixWorld()
@@ -224,16 +253,23 @@ function drawHUD(){
  if(g){let q=g.clone().sub(p).clampLength(0,21).add(p);map.fillStyle='#ffcb68';map.fillRect(q.x-1,q.z-1,2,2)}
  map.restore();map.fillStyle='white';map.beginPath();map.moveTo(120,107);map.lineTo(111,129);map.lineTo(129,129);map.fill()
 }
+let reflectionTick=0
+const road=scene.userData.reflection,reflect=road.onBeforeRender
+road.onBeforeRender=function(...args){
+ if($('quality').value!=='.66'||reflectionTick++%4===0)reflect.apply(this,args)
+}
 let last=performance.now()
 function loop(now){
  let diff=(now-last)/1000,dt=Math.min(.055,diff);last=now;elapsed+=diff;frame++
  if(elapsed>1){fps=Math.round(frame/elapsed);elapsed=frame=0}
- mix($('volume').value,paused)
- if(!paused)update(dt)
+ mix($('volume').value,paused,stage===2||stage===4||heat>4)
+ if(!paused){let n=Math.ceil(dt/.02)||1;for(let i=0;i<n&&!paused;i++)update(dt/n)}
  else if(!started){
  time+=dt;camera.position.set(-3.36+Math.sin(time*.22)*.45,1.52,35.1);camera.lookAt(-4.5,2.19,23)
  hero.pose(dt);friend.pose(dt)
  }
+ for(let i=1;i<drops.length;i+=3)drops[i]=(drops[i]-dt*8+13)%13
+ mist.attributes.position.needsUpdate=true
  illuminate(camera.position);renderer.render(scene,camera);requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)

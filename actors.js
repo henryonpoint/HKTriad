@@ -34,7 +34,17 @@ export function actor(x,z,color=0x202534,pants=0x23202a){
  [hair,[[.058,.079,.054,.054],[.1,.095,.079,.036],[.152,.1,.122,-.003],[.183,.108,.131,-.01],[.215,.094,.11,-.012],[.245,.055,.079,-.028],[.252,0,0]]],
  [skin,[[.057,.016,.01,-.109],[.075,.017,.016,-.113],[.124,.008,.007,-.106]]],
  ...[-1,1].flatMap(s=>[[hair,[[.103,.023,.004],[.11,.022,.005]],s*.04,-.105],[skin,[[.055,.008,.007],[.087,.017,.023],[.118,.009,.009]],s*.089]])])
- const limbs=[-1,1].map(s=>{
+ if(color===0x202534){
+ const patch=paint(256,300,(c,w,h)=>{
+ c.strokeStyle='#e6d5ab';c.lineWidth=5;c.beginPath();c.arc(128,125,108,0,Math.PI*2);c.stroke()
+ c.fillStyle='#bb352d';c.beginPath();c.arc(128,125,96,0,Math.PI*2);c.fill()
+ c.font='900 159px serif';c.fillStyle='#ffebcc';c.textAlign='center';c.fillText('龍',128,174)
+ c.font='bold 26px sans-serif';c.fillText('K O W L O O N',128,273)
+ })
+ const patchMesh=new T.Mesh(new T.PlaneGeometry(.23,.27),new T.MeshBasicMaterial({map:patch,transparent:true,opacity:.83}))
+ patchMesh.position.set(0,.32,.143);body.add(patchMesh)
+}
+const limbs=[-1,1].map(s=>{
  let thigh=joint(body,s*.103,-.015),calf=joint(thigh,0,-.405),arm=joint(body,s*.221,.452),fore=joint(arm,0,-.313)
  tailor(thigh,[[pants,[[-.45,.061,.057],[-.4,.074,.078],[-.29,.078,.087],[-.1,.094,.117],[.019,.088,.104],[.046,0,0]]]])
  tailor(calf,[[pants,[[-.438,.056,.054],[-.39,.071,.072],[-.364,.062,.062],[-.34,.069,.066],[-.21,.063,.074,.011],[-.105,.075,.083,.012],[0,.073,.079],[.049,.055,.053]]],
@@ -65,7 +75,7 @@ export function actor(x,z,color=0x202534,pants=0x23202a){
  if(punch&&s>0){arm.rotation.x=1.72*punch;fore.rotation.x=.3}
  }
  }
- pose(0);return {root,pose,p:root.position}
+ pose(0);return {root,pose,p:root.position,head,body}
 }
 export function taxi(x,z,dir){
  let o=joint(scene,x,0,z);o.rotation.y=dir
